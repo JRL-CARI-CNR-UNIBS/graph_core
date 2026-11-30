@@ -801,19 +801,28 @@ std::vector<ConnectionPtr> Tree::getConnectionToNode(const NodePtr& node)
   std::vector<ConnectionPtr> connections;
   NodePtr tmp_node = node;
 
+  const size_t max_hops = (nodes_ && nodes_->size() > 0) ? (nodes_->size() + 10) : 10000;
+
   while (tmp_node != root_)
   {
-    if (node->getParentConnectionsSize() != 1)
+    if (tmp_node->getParentConnectionsSize() != 1)
     {
       GC_ERROR(logger_, "a tree node should have only a parent");
-      GC_ERROR(logger_, "node \n" << *node);
+      GC_ERROR(logger_, "node \n" << *tmp_node);
       GC_INFO(logger_, "current root " << root_);
-      GC_INFO(logger_, "node " << node);
+      GC_INFO(logger_, "node " << tmp_node);
 
       throw std::runtime_error("a tree node should have only a parent");
     }
     connections.push_back(tmp_node->parentConnection(0));
     tmp_node = tmp_node->parentConnection(0)->getParent();
+
+    if (connections.size() > max_hops)
+    {
+      GC_ERROR(logger_, "Cycle or corrupted branch detected in Tree::getConnectionToNode (hops: "
+                        << connections.size() << " > " << max_hops << ")");
+      throw std::runtime_error("Cycle detected in Tree::getConnectionToNode");
+    }
   }
   std::reverse(connections.begin(), connections.end());
 
@@ -949,8 +958,11 @@ void Tree::purgeNodeOutsideEllipsoid(NodePtr& node, const SamplerPtr& sampler, c
   {
     // if node is outside the admissible set, remove it and its successors if
     // they are not in the white list.
-    if (std::find(white_list.begin(), white_list.end(), node) != white_list.end())
-      return;
+    for (const NodePtr& wn : white_list)
+    {
+      if (wn == node)
+        return;
+    }
     purgeFromHere(node, white_list, removed_nodes);
   }
   return;
@@ -963,10 +975,28 @@ void Tree::purgeNodeOutsideEllipsoids(NodePtr& node, const std::vector<SamplerPt
     return;
   assert(node);
 
-  // check if it belongs to a admissible informed set or the white list
-  bool inbound = std::find(white_list.begin(), white_list.end(), node) != white_list.end();
-  for (const SamplerPtr& sampler : samplers)
-    inbound = inbound || sampler->inBounds(node->getConfiguration());
+  // check if it belongs to an admissible informed set or the white list
+  bool inbound = false;
+  for (const NodePtr& wn : white_list)
+  {
+    if (wn == node)
+    {
+      inbound = true;
+      break;
+    }
+  }
+
+  if (!inbound)
+  {
+    for (const SamplerPtr& sampler : samplers)
+    {
+      if (sampler->inBounds(node->getConfiguration()))
+      {
+        inbound = true;
+        break;
+      }
+    }
+  }
 
   if (inbound)
   {
@@ -1071,15 +1101,12 @@ void Tree::purgeThisNode(NodePtr& node, unsigned int& removed_nodes)
 
 void Tree::cleanTree()
 {
-  std::vector<NodePtr> successors;
-  std::vector<NodePtr> white_list;
-  unsigned int removed_nodes;
-  successors = root_->getChildren();
-  for (NodePtr& n : successors)
-  {
-    if (isInTree(n))
-      purgeFromHere(n, white_list, removed_nodes);
-  }
+  std::vector<NodePtr> white_list = { root_ };
+  nodes_->disconnectNodes(white_list);
+  root_->disconnectChildConnections();
+  root_->disconnectNetChildConnections();
+  nodes_->clear();
+  nodes_->insert(root_);
 }
 
 void Tree::populateTreeFromNode(const NodePtr& node, const bool node_check)
