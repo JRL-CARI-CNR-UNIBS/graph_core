@@ -57,9 +57,9 @@ public:
 
   /**
    * @brief Constructs a EuclideanMetrics object.
-   * @param logger A shared pointer to a TraceLogger for logging.
+   * @param logger A shared pointer to a Logger for logging.
    */
-  EuclideanMetrics(const cnr_logger::TraceLoggerPtr& logger) : MetricsBase(logger)  // set initialized_ true
+  EuclideanMetrics(const LoggerPtr& logger) : MetricsBase(logger)  // set initialized_ true
   {
   }
 
@@ -71,7 +71,8 @@ public:
    */
   virtual double cost(const Eigen::VectorXd& configuration1, const Eigen::VectorXd& configuration2) override
   {
-    return (configuration1 - configuration2).norm();
+    Eigen::VectorXd diff = configuration1 - configuration2;
+    return diff.norm();
   }
   virtual double cost(const NodePtr& node1, const NodePtr& node2) override
   {
@@ -87,7 +88,8 @@ public:
    */
   virtual double utopia(const Eigen::VectorXd& configuration1, const Eigen::VectorXd& configuration2) override
   {
-    return (configuration1 - configuration2).norm();
+    Eigen::VectorXd diff = configuration1 - configuration2;
+    return diff.norm();
   }
   virtual double utopia(const NodePtr& node1, const NodePtr& node2) override
   {
