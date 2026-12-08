@@ -132,7 +132,7 @@ struct is_eigen_vector<T, std::void_t<decltype(T::ColsAtCompileTime)>> : std::bo
 inline const char* typeName(const ParamValue& value)
 {
   static const char* names[] = {
-    "bool", "integer", "double", "string", "double array", "integer array", "string array", "bool array"
+    "bool", "integer", "double", "string", "double array", "integer array", "string array", "bool array",
   };
   static_assert(sizeof(names) / sizeof(names[0]) == std::variant_size_v<ParamValue>,
                 "typeName: one name per ParamValue alternative");
