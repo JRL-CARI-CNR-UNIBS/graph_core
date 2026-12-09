@@ -819,8 +819,7 @@ std::vector<ConnectionPtr> Tree::getConnectionToNode(const NodePtr& node)
 
     if (connections.size() > max_hops)
     {
-      GC_ERROR(logger_, "Cycle or corrupted branch detected in Tree::getConnectionToNode (hops: "
-                        << connections.size() << " > " << max_hops << ")");
+      GC_ERROR(logger_, "Cycle in Tree::getConnectionToNode (hops: " << connections.size() << " > " << max_hops << ")");
       throw std::runtime_error("Cycle detected in Tree::getConnectionToNode");
     }
   }
